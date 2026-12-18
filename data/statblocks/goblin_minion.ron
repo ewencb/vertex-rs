@@ -28,7 +28,7 @@ StatBlock(
                 to_hit: 4,
                 reach: 5,
                 damage: Dice(count: 1, die: D4, modifier: 2),
-                damage_type: "Piercing",
+                damage_type: Piercing,
             )),
             text: "Melee or Ranged Attack Roll: +4, reach 5 ft. or range 20/60 ft.",
         ),

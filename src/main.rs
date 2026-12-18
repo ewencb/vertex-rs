@@ -6,61 +6,57 @@ fn main() {
     let mut bestiary = Bestiary::new();
     bestiary.add("data/statblocks/goblin_minion.ron");
 
-    let mut goblin1 = Creature::new(1, "goblin_minion", &bestiary);
-    let mut goblin2 = Creature::new(2, "goblin_minion", &bestiary);
-
+    let mut creatures = vec![
+        Creature::new(1, "goblin_minion", &bestiary),
+        Creature::new(2, "goblin_minion", &bestiary),
+        Creature::new(3, "goblin_minion", &bestiary),
+    ];
     let mut round = 1;
-    while goblin1.alive() && goblin2.alive() {
+    while creatures[0].alive() && creatures[1].alive() {
         println!("--- Round {round} ---");
-        // These borrows end when `attack` returns, so the goblins can swap `&` and `&mut` below.
-        if let Some(event) = attack(&bestiary, &goblin1, &mut goblin2) {
+        if let Some(event) = resolve_attack(&bestiary, &creatures[0], &creatures[1]) {
+            apply(&event, &mut creatures);
+            let hp = creatures.iter().find(|c| c.id == event.target).unwrap().hp;
             match event.result {
                 AttackResult::Hit {
                     damage,
                     damage_type,
-                    target_hp,
-                    target_down,
-                } => {
-                    println!(
-                        "#{} hits #{} for {damage} {damage_type} damage!",
-                        event.attacker, event.target,
-                    );
-                    println!("#{} has {}HP left", event.target, target_hp);
-                    if target_down {
-                        println!("target down");
-                        break;
-                    }
-                }
-                AttackResult::Miss => println!("#{} misses!", event.attacker),
+                } => println!(
+                    "#{} hits #{} for {damage} {damage_type:?} damage! ({} HP left)",
+                    event.attacker, event.target, hp
+                ),
+                AttackResult::Miss => println!("#{} misses #{}!", event.attacker, event.target),
             }
         }
-        if let Some(event) = attack(&bestiary, &goblin2, &mut goblin1) {
-            match event.result {
-                AttackResult::Hit {
-                    damage,
-                    damage_type,
-                    target_hp,
-                    target_down,
-                } => {
-                    println!(
-                        "#{} hits #{} for {damage} {damage_type} damage!",
-                        event.attacker, event.target,
-                    );
-                    println!("#{} has {}HP left", event.target, target_hp);
-                    if target_down {
-                        println!("target down");
-                        break;
-                    }
+        if creatures[1].alive() {
+            if let Some(event) = resolve_attack(&bestiary, &creatures[1], &creatures[0]) {
+                apply(&event, &mut creatures);
+                let hp = creatures.iter().find(|c| c.id == event.target).unwrap().hp;
+                match event.result {
+                    AttackResult::Hit {
+                        damage,
+                        damage_type,
+                    } => println!(
+                        "#{} hits #{} for {damage} {damage_type:?} damage! ({} HP left)",
+                        event.attacker, event.target, hp
+                    ),
+                    AttackResult::Miss => println!("#{} misses #{}!", event.attacker, event.target),
                 }
-                AttackResult::Miss => println!("#{} misses!", event.attacker),
             }
         }
         round += 1;
     }
 }
 
-/// Reads `bestiary` and `actor` through shared borrows; only `target` is borrowed mutably.
-fn attack(bestiary: &Bestiary, actor: &Creature, target: &mut Creature) -> Option<AttackEvent> {
+fn apply(event: &AttackEvent, creatures: &mut [Creature]) {
+    if let AttackResult::Hit { damage, .. } = event.result {
+        if let Some(creature) = creatures.iter_mut().find(|c| c.id == event.target) {
+            creature.take_damage(damage);
+        }
+    }
+}
+
+fn resolve_attack(bestiary: &Bestiary, actor: &Creature, target: &Creature) -> Option<AttackEvent> {
     let actor_stat_block = bestiary.get(&actor.stat_block_id);
     let target_stat_block = bestiary.get(&target.stat_block_id);
 
@@ -69,12 +65,9 @@ fn attack(bestiary: &Bestiary, actor: &Creature, target: &mut Creature) -> Optio
 
         let result = if roll.total >= target_stat_block.ac as i32 {
             let amount = atk.damage.roll().total.max(0) as u16;
-            target.take_damage(amount);
             AttackResult::Hit {
                 damage: amount,
-                damage_type: atk.damage_type.clone(),
-                target_hp: target.hp,
-                target_down: !target.alive(),
+                damage_type: atk.damage_type,
             }
         } else {
             AttackResult::Miss
@@ -107,9 +100,24 @@ fn load_stat_block(filename: &str) -> StatBlock {
 struct Bestiary {
     blocks: HashMap<String, StatBlock>,
 }
-
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq)]
+enum DamageType {
+    Acid,
+    Bludgeoning,
+    Cold,
+    Fire,
+    Force,
+    Lightning,
+    Necrotic,
+    Piercing,
+    Poison,
+    Psychic,
+    Radiant,
+    Slashing,
+    Thunder,
+}
 #[derive(Debug, Clone)]
-pub struct AttackRoll {
+struct AttackRoll {
     pub faces: Vec<u32>,
     pub bonus: i8,
     pub total: i32,
@@ -117,18 +125,16 @@ pub struct AttackRoll {
 }
 
 #[derive(Debug, Clone)]
-pub enum AttackResult {
+enum AttackResult {
     Hit {
         damage: u16,
-        damage_type: String,
-        target_hp: u16,
-        target_down: bool,
+        damage_type: DamageType,
     },
     Miss,
 }
 
 #[derive(Debug, Clone)]
-pub struct AttackEvent {
+struct AttackEvent {
     pub attacker: u32, // creature ids, not references
     pub target: u32,
     pub action: String,
@@ -252,8 +258,7 @@ struct Attack {
     to_hit: i8,
     reach: u8,
     damage: Dice,
-    // or an enum later
-    damage_type: String,
+    damage_type: DamageType,
 }
 
 /// Stores an owned id rather than a `&StatBlock`, avoiding a lifetime parameter on `Creature`.
