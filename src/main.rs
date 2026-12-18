@@ -13,47 +13,87 @@ fn main() {
     while goblin1.alive() && goblin2.alive() {
         println!("--- Round {round} ---");
         // These borrows end when `attack` returns, so the goblins can swap `&` and `&mut` below.
-        attack(&bestiary, &goblin1, &mut goblin2);
-        if goblin2.alive() {
-            attack(&bestiary, &goblin2, &mut goblin1);
+        if let Some(event) = attack(&bestiary, &goblin1, &mut goblin2) {
+            match event.result {
+                AttackResult::Hit {
+                    damage,
+                    damage_type,
+                    target_hp,
+                    target_down,
+                } => {
+                    println!(
+                        "#{} hits #{} for {damage} {damage_type} damage!",
+                        event.attacker, event.target,
+                    );
+                    println!("#{} has {}HP left", event.target, target_hp);
+                    if target_down {
+                        println!("target down");
+                        break;
+                    }
+                }
+                AttackResult::Miss => println!("#{} misses!", event.attacker),
+            }
+        }
+        if let Some(event) = attack(&bestiary, &goblin2, &mut goblin1) {
+            match event.result {
+                AttackResult::Hit {
+                    damage,
+                    damage_type,
+                    target_hp,
+                    target_down,
+                } => {
+                    println!(
+                        "#{} hits #{} for {damage} {damage_type} damage!",
+                        event.attacker, event.target,
+                    );
+                    println!("#{} has {}HP left", event.target, target_hp);
+                    if target_down {
+                        println!("target down");
+                        break;
+                    }
+                }
+                AttackResult::Miss => println!("#{} misses!", event.attacker),
+            }
         }
         round += 1;
     }
 }
 
 /// Reads `bestiary` and `actor` through shared borrows; only `target` is borrowed mutably.
-fn attack(bestiary: &Bestiary, actor: &Creature, target: &mut Creature) {
+fn attack(bestiary: &Bestiary, actor: &Creature, target: &mut Creature) -> Option<AttackEvent> {
     let actor_stat_block = bestiary.get(&actor.stat_block_id);
-    // Borrows from `bestiary`, not `target`, so `target` can still be mutated below.
     let target_stat_block = bestiary.get(&target.stat_block_id);
-    // Matching on a reference makes `atk` an `&Attack`, so nothing is moved out of the stat block.
+
     if let Effect::Attack(atk) = &actor_stat_block.actions[0].effect {
-        let action = &actor_stat_block.actions[0].name;
-        println!(
-            "{} #{} attacks {} #{} with {action}!",
-            actor_stat_block.name, actor.id, target_stat_block.name, target.id
-        );
-
         let roll = Dice::new(1, Die::D20, atk.to_hit as i32).roll();
-        println!(
-            "Rolls {:?} + {} = {} vs AC {}",
-            roll.faces, atk.to_hit, roll.total, target_stat_block.ac
-        );
 
-        if roll.total >= target_stat_block.ac as i32 {
-            let dmg = atk.damage.roll();
-            let amount = dmg.total.max(0) as u16;
+        let result = if roll.total >= target_stat_block.ac as i32 {
+            let amount = atk.damage.roll().total.max(0) as u16;
             target.take_damage(amount);
-            println!(
-                "HIT! {:?} + {} = {amount} damage. {} has {} HP left.",
-                dmg.faces, atk.damage.modifier, target_stat_block.name, target.hp
-            );
-            if !target.alive() {
-                println!("{} is down!", target_stat_block.name);
+            AttackResult::Hit {
+                damage: amount,
+                damage_type: atk.damage_type.clone(),
+                target_hp: target.hp,
+                target_down: !target.alive(),
             }
         } else {
-            println!("Miss!");
-        }
+            AttackResult::Miss
+        };
+
+        Some(AttackEvent {
+            attacker: actor.id,
+            target: target.id,
+            action: actor_stat_block.actions[0].name.clone(),
+            roll: AttackRoll {
+                faces: roll.faces,
+                bonus: atk.to_hit,
+                total: roll.total,
+                target_ac: target_stat_block.ac,
+            },
+            result,
+        })
+    } else {
+        None
     }
 }
 
@@ -68,6 +108,33 @@ struct Bestiary {
     blocks: HashMap<String, StatBlock>,
 }
 
+#[derive(Debug, Clone)]
+pub struct AttackRoll {
+    pub faces: Vec<u32>,
+    pub bonus: i8,
+    pub total: i32,
+    pub target_ac: u8,
+}
+
+#[derive(Debug, Clone)]
+pub enum AttackResult {
+    Hit {
+        damage: u16,
+        damage_type: String,
+        target_hp: u16,
+        target_down: bool,
+    },
+    Miss,
+}
+
+#[derive(Debug, Clone)]
+pub struct AttackEvent {
+    pub attacker: u32, // creature ids, not references
+    pub target: u32,
+    pub action: String,
+    pub roll: AttackRoll,
+    pub result: AttackResult,
+}
 impl Bestiary {
     fn new() -> Self {
         Bestiary {
