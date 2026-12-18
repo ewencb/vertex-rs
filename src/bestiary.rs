@@ -3,20 +3,20 @@ use std::collections::HashMap;
 
 #[derive(Default)]
 pub struct Bestiary {
-    pub blocks: HashMap<String, StatBlock>,
+    pub stat_blocks: HashMap<String, StatBlock>,
 }
 impl Bestiary {
     pub fn new() -> Self {
         Bestiary::default()
     }
 
-    pub fn add(&mut self, filename: &str) {
-        let sb = load_stat_block(filename);
-        // The key is cloned because `sb` itself is moved in as the value.
-        self.blocks.insert(sb.id.clone(), sb);
+    pub fn add(&mut self, stat_block_id: &str) {
+        let stat_block = load_stat_block(stat_block_id);
+        self.stat_blocks
+            .insert(stat_block_id.to_string(), stat_block);
     }
 
-    pub fn get(&self, id: &str) -> &StatBlock {
-        &self.blocks[id]
+    pub fn get(&self, stat_block_id: &str) -> &StatBlock {
+        &self.stat_blocks[stat_block_id]
     }
 }

@@ -4,7 +4,7 @@ use vertex_rs::creature::Creature;
 
 fn main() {
     let mut bestiary = Bestiary::new();
-    bestiary.add("data/statblocks/goblin_minion.ron");
+    bestiary.add("goblin_minion");
 
     let mut creatures = vec![
         Creature::new(1, "goblin_minion", &bestiary),

@@ -1,6 +1,5 @@
 // goblin_minion.ron (SRD 5.2)
 StatBlock(
-    id: "goblin_minion",
     name: "Goblin Minion",
     size: Small,
     creature_type: Fey,

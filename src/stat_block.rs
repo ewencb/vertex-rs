@@ -1,15 +1,14 @@
 use crate::dice::Dice;
 use serde::Deserialize;
 
-pub fn load_stat_block(filename: &str) -> StatBlock {
-    let text = std::fs::read_to_string(filename).expect("no file");
-    // `StatBlock` owns its data, so it can outlive the local `text` it was parsed from.
+pub fn load_stat_block(stat_block_id: &str) -> StatBlock {
+    let path = format!("data/stat_blocks/{stat_block_id}.ron");
+    let text = std::fs::read_to_string(path).expect("no file");
     ron::from_str(&text).expect("bad data")
 }
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct StatBlock {
-    pub id: String,
     pub name: String,
     pub ac: u8,
     pub hp: u16,
