@@ -1,0 +1,44 @@
+// goblin_minion.ron (SRD 5.2)
+StatBlock(
+    id: "goblin_minion",
+    name: "Goblin Minion",
+    size: Small,
+    creature_type: Fey,
+    tags: ["Goblinoid"],
+    alignment: ChaoticNeutral,
+    ac: 12,
+    initiative: 2,
+    hp: 7,
+    hit_dice: Dice(count: 2, die: D6, modifier: 0),
+    speed: 30,
+    abilities: Abilities(str: 8, dex: 15, con: 10, int: 10, wis: 8, cha: 8),
+    saves: Abilities(str: -1, dex: 2, con: 0, int: 0, wis: -1, cha: -1),
+    skills: { "Stealth": 6 },
+    gear: ["Daggers (3)"],
+    senses: Senses(darkvision: Some(60), passive_perception: 9),
+    languages: ["Common", "Goblin"],
+    cr: 0.125,
+    xp: 25,
+    proficiency_bonus: 2,
+    actions: [
+        Feature(
+            name: "Dagger",
+            usage: AtWill,
+            effect: Attack(Attack(
+                to_hit: 4,
+                reach: 5,
+                damage: Dice(count: 1, die: D4, modifier: 2),
+                damage_type: "Piercing",
+            )),
+            text: "Melee or Ranged Attack Roll: +4, reach 5 ft. or range 20/60 ft.",
+        ),
+    ],
+    bonus_actions: [
+        Feature(
+            name: "Nimble Escape",
+            usage: AtWill,
+            effect: Text,
+            text: "The goblin takes the Disengage or Hide action.",
+        ),
+    ],
+)
